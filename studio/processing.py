@@ -94,6 +94,13 @@ def process_drawing(drawing_id: str) -> None:
         drawings.update_one({"_id": drawing_id}, {"$set": {
             "status": "ready", "step": None, "summary": summary, "mil_check": mil_check,
             "screen_count": len(screens), "updated_at": db.now()}})
+        try:        # equipment with no icon in the library / built-ins: the AI draws it from the P&ID
+            from studio import autoicons
+            from studio.settings import settings
+            if settings().openai_api_key:
+                autoicons.start(drawing_id, only_missing=True)
+        except Exception:
+            log.warning("automatic AI icons not started: %s", traceback.format_exc())
     except Exception as e:
         log.error("processing failed: %s", traceback.format_exc())
         drawings.update_one({"_id": drawing_id}, {"$set": {"status": "failed", "step": None, "error": str(e)}})

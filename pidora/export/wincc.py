@@ -185,7 +185,7 @@ def _screen_sub(i: int, sc: Screen, icons: IconSet) -> str:
         bx, by, bw, bh = ob.x, ob.y, ob.width, ob.height
         if ic is not None and ic.name.startswith("pidora_") and not ob.icon:
             from pidora.export import svgicon
-            bx, by, bw, bh = svgicon.builtin_box(ob.symbol_id, bx, by, bw, bh)
+            bx, by, bw, bh = svgicon.builtin_box(ob.symbol_id, bx, by, bw, bh, shape=ob.shape)
         if ic is not None:
             L.append(f"    Icon {_s(nm)}, {_s(ic.name)}, {_n(bx)}, {_n(by)}, {_n(bw)}, {_n(bh)}")
         if ob.label:

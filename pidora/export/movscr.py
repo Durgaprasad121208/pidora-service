@@ -342,9 +342,9 @@ def build_movscr(screen: Screen) -> str:
         cx, cy = o.x + o.width / 2, o.y + o.height / 2
         vert = abs(o.rotation or 0) % 180 == 90
         svg = svgicon.resolve(o.icon) if o.kind in ("valve", "equipment") else None
-        if not svg and o.kind == "equipment" and not o.icon and svgicon.builtin_svg(o.symbol_id):
-            bx, by, bw, bh = svgicon.builtin_box(o.symbol_id, o.x, o.y, o.width, o.height)
-            if w.svg_icon(svgicon.builtin_svg(o.symbol_id), bx, by, bw, bh, o.color, True):
+        if not svg and o.kind == "equipment" and not o.icon and svgicon.builtin_svg(o.symbol_id, o.shape):
+            bx, by, bw, bh = svgicon.builtin_box(o.symbol_id, o.x, o.y, o.width, o.height, shape=o.shape)
+            if w.svg_icon(svgicon.builtin_svg(o.symbol_id, o.shape), bx, by, bw, bh, o.color, True):
                 w.label(bx + bw / 2 - 80, by + bh + 2, 160, 22, o.label or "", 14)
                 continue
         if svg:                               # library / AI-generated SVG icon
@@ -388,7 +388,7 @@ def build_movscr(screen: Screen) -> str:
                 w.symbol(key, cx - pw / 2, cy - ph / 2, pw, ph, var_name(o), o.color)
                 w.label(cx - 60, cy + ph / 2 + 2, 120, 20, o.label or "")
             else:
-                agit = o.symbol_id in AGITATED and not _override(o)
+                agit = o.symbol_id in AGITATED and not _override(o) and not (o.shape or "").startswith("horizontal")
                 if agit:      # jacket behind the shell, like the hand-made reactor screens
                     w.rect(o.x - o.width * 0.06, o.y + o.height * 0.30, o.width * 1.12, o.height * 0.66, "#3a3a3a")
                 w.symbol(key, o.x, o.y, o.width, o.height, "", o.color)

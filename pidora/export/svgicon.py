@@ -409,22 +409,35 @@ _BUILTIN_DIR = _Path(__file__).with_name("builtin")
 BUILTIN = {"COLUMN": "COLUMN", "DISTILLATION_COLUMN": "COLUMN", "PACKED_COLUMN": "COLUMN", "SCRUBBER": "COLUMN",
            "HEAT_EXCHANGER": "HEAT_EXCHANGER", "CONDENSER": "HEAT_EXCHANGER", "COOLER": "HEAT_EXCHANGER",
            "PUMP": "PUMP", "CENTRIFUGAL_PUMP": "PUMP"}
+# vessels drawn lying down on the P&ID (shape read from the drawing, not from the tag)
+HORIZONTAL = {"horizontal_coil": "HKETTLE", "horizontal": "HVESSEL"}
 
 
-def builtin_svg(symbol_id: str | None) -> str | None:
-    key = BUILTIN.get((symbol_id or "").upper())
+def builtin_key(symbol_id: str | None, shape: str | None = None) -> str | None:
+    if shape in HORIZONTAL:
+        return HORIZONTAL[shape]
+    return BUILTIN.get((symbol_id or "").upper())
+
+
+def builtin_svg(symbol_id: str | None, shape: str | None = None) -> str | None:
+    key = builtin_key(symbol_id, shape)
     if not key:
         return None
     p = _BUILTIN_DIR / f"{key}.svg"
     return p.read_text(encoding="utf-8") if p.is_file() else None
 
 
-def builtin_box(symbol_id: str, x: float, y: float, w: float, h: float) -> tuple[float, float, float, float]:
+def builtin_box(symbol_id: str, x: float, y: float, w: float, h: float,
+                shape: str | None = None) -> tuple[float, float, float, float]:
     """The box the built-in drawing needs around the same centre: a column is never thinner than about
     1:4.5, an exchanger never flatter than about 4:1 (P&ID outlines are often just the shell lines)."""
-    key = BUILTIN.get((symbol_id or "").upper())
+    key = builtin_key(symbol_id, shape)
     cx, cy = x + w / 2, y + h / 2
-    if key == "COLUMN":
+    if key in ("HKETTLE", "HVESSEL"):              # 260 x 120 drawing: drum + saddles
+        if h > w:
+            w, h = h, w
+        h = w * 120 / 260
+    elif key == "COLUMN":
         w = max(w, h * 80 / 360)
     elif key == "PUMP":                             # pump + motor set: about 140 x 64, at least 90 px wide
         w = max(w, h * 140 / 64, 90.0)

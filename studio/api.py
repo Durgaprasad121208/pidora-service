@@ -362,6 +362,232 @@ def chat(sid: str, body: ChatIn):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+# ---------------------------------------------------------------- engineering: lists + control logic
+
+def _drawing_or_404(did: str) -> dict:
+    return db.col("drawings").find_one({"_id": did}) or _404("Drawing")
+
+
+@app.get("/api/drawings/{did}/engineering")
+def engineering(did: str) -> dict:
+    from studio import engineering as E, plc
+    _drawing_or_404(did)
+    m = E.plant(did)
+    lg = plc.logic_doc(did)
+    return {"model": m, "io": E.io_list(m), "alarms": E.alarms(m), "hmi_tags": E.hmi_tags(m),
+            "logic": {k: lg.get(k, []) for k in ("loops", "interlocks", "sequences")},
+            "procedure": lg.get("procedure", ""),
+            "cp": lg.get("cp"), "setpoints": lg.get("setpoints", []), "permissives": lg.get("permissives", []),
+            "cp_unmapped": lg.get("cp_unmapped", [])}
+
+
+class DeviceIn(BaseModel):
+    changes: dict
+
+
+@app.put("/api/drawings/{did}/engineering/devices/{tag}")
+def engineering_device(did: str, tag: str, body: DeviceIn) -> dict:
+    """Engineer's corrections to a device (range, unit, alarm limits lim_HH / lim_H / lim_L / lim_LL, service)."""
+    allowed = {"lo", "hi", "unit", "service", "lim_HH", "lim_H", "lim_L", "lim_LL", "alarms"}
+    ch = {k: v for k, v in body.changes.items() if k in allowed}
+    db.col("engineering").update_one({"_id": did}, {"$set": {f"overrides.{tag}.{k}": v for k, v in ch.items()}},
+                                     upsert=True)
+    return {"ok": True}
+
+
+class LogicIn(BaseModel):
+    loops: list | None = None
+    interlocks: list | None = None
+    sequences: list | None = None
+    procedure: str | None = None
+
+
+@app.put("/api/drawings/{did}/engineering/logic")
+def engineering_logic(did: str, body: LogicIn) -> dict:
+    from studio import logic_ai
+    _drawing_or_404(did)
+    parts = {k: v for k, v in body.model_dump().items() if v is not None}
+    lg = logic_ai.save(did, **parts)
+    return {k: lg.get(k, []) for k in ("loops", "interlocks", "sequences")}
+
+
+@app.post("/api/drawings/{did}/engineering/loops/propose")
+def engineering_loops(did: str) -> dict:
+    from studio import engineering as E, logic_ai, plc
+    _drawing_or_404(did)
+    return {"loops": logic_ai.save(did, loops=plc.propose_loops(E.plant(did)))["loops"]}
+
+
+def _ai_ready():
+    if not settings().openai_api_key:
+        raise HTTPException(400, "OPENAI_API_KEY is not set in backend/.env")
+
+
+@app.post("/api/drawings/{did}/engineering/interlocks/draft")
+def engineering_draft_interlocks(did: str) -> dict:
+    from studio import logic_ai
+    _drawing_or_404(did)
+    _ai_ready()
+    try:
+        new = logic_ai.draft_interlocks(did)
+    except Exception as e:
+        raise HTTPException(502, f"AI draft failed: {str(e)[:300]}")
+    return {"interlocks": new}
+
+
+@app.post("/api/drawings/{did}/engineering/sequences/draft")
+async def engineering_draft_sequences(did: str, procedure: str = Form(""), file: UploadFile | None = File(None)) -> dict:
+    from studio import logic_ai
+    _drawing_or_404(did)
+    _ai_ready()
+    text = procedure
+    if file is not None:
+        raw = await file.read()
+        if len(raw) > 30 * 1024 * 1024:
+            raise HTTPException(400, "File too large (max 30 MB)")
+        try:
+            text = (text + "\n\n" + logic_ai.extract_text(raw, file.filename or "")).strip()
+        except Exception as e:
+            raise HTTPException(400, f"Could not read the document: {e}")
+    db.col("engineering").update_one({"_id": did}, {"$set": {"procedure": text[:100000]}}, upsert=True)
+    try:
+        new = logic_ai.draft_sequences(did, text)
+    except Exception as e:
+        raise HTTPException(502, f"AI draft failed: {str(e)[:300]}")
+    return {"sequences": new}
+
+
+@app.get("/api/drawings/{did}/engineering/lists.xlsx")
+def engineering_lists(did: str) -> Response:
+    from studio import engineering as E
+    d = _drawing_or_404(did)
+    name = re.sub(r"[^\w.-]+", "_", (d.get("title") or d.get("filename") or "drawing"))[:60]
+    return Response(E.workbook(did), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}_engineering_lists.xlsx"'})
+
+
+@app.get("/api/drawings/{did}/engineering/plc.zip")
+def engineering_plc(did: str) -> Response:
+    from studio import plc
+    d = _drawing_or_404(did)
+    _cp_or_400(did)
+    name = re.sub(r"[^\w.-]+", "_", (d.get("title") or d.get("filename") or "drawing"))[:60]
+    return Response(plc.package(did), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}_PLC_logic.zip"'})
+
+
+@app.post("/api/drawings/{did}/engineering/control-philosophy")
+async def upload_control_philosophy(did: str, file: UploadFile = File(...)) -> dict:
+    """The plant's control philosophy (Word / PDF): the AI reads it into permissives, set points, sequences,
+    interlocks and ESD on this drawing's tags - the source of the SCL, ST and ladder logic."""
+    from studio import logic_ai
+    _drawing_or_404(did)
+    _ai_ready()
+    raw = await file.read()
+    if len(raw) > 30 * 1024 * 1024:
+        raise HTTPException(400, "File too large (max 30 MB)")
+    try:
+        text = logic_ai.extract_text(raw, file.filename or "")
+    except Exception as e:
+        raise HTTPException(400, f"Could not read the document: {e}")
+    if len(text.strip()) < 200:
+        raise HTTPException(400, "The document has (almost) no text - upload the Word file or a text PDF, not a scan.")
+    try:
+        doc = logic_ai.parse_cp(did, text, file.filename or "")
+    except Exception as e:
+        raise HTTPException(502, f"AI could not read the control philosophy: {str(e)[:300]}")
+    return {"sequences": len(doc["sequences"]), "interlocks": len(doc["interlocks"]),
+            "setpoints": len(doc["setpoints"]), "permissives": len(doc["permissives"]), "unmapped": doc["cp_unmapped"]}
+
+
+class EngAiIn(BaseModel):
+    message: str
+    history: list[dict] = []
+
+
+@app.post("/api/drawings/{did}/engineering/ai")
+def engineering_ai(did: str, body: EngAiIn) -> dict:
+    """AI assistant of the Engineering page: changes the logic / loops / devices from a prompt; the PLC code,
+    ladder and lists are regenerated from it."""
+    from studio import logic_ai
+    _drawing_or_404(did)
+    _ai_ready()
+    if not body.message.strip():
+        raise HTTPException(400, "Empty request")
+    try:
+        return logic_ai.ai_edit(did, body.message, body.history)
+    except Exception as e:
+        raise HTTPException(502, f"AI request failed: {str(e)[:300]}")
+
+
+def _cp_or_400(did: str) -> None:
+    from studio import plc
+    if not plc.logic_doc(did).get("cp"):
+        raise HTTPException(400, "Upload the control philosophy first - the PLC logic is generated from it.")
+
+
+@app.get("/api/drawings/{did}/engineering/ladder.zip")
+def engineering_ladder_zip(did: str) -> Response:
+    """The ladder program as a TIA Portal V19 Version Control Interface workspace (zip)."""
+    import io as _io
+    import zipfile as _zip
+
+    from studio import ladder
+    d = _drawing_or_404(did)
+    _cp_or_400(did)
+    files, _ = ladder.vci_files(did)
+    buf = _io.BytesIO()
+    with _zip.ZipFile(buf, "w", _zip.ZIP_DEFLATED) as z:
+        for name, txt in files.items():
+            z.writestr(f"TIA_V19_Ladder/{name}", txt)
+    name = re.sub(r"[^\w.-]+", "_", (d.get("title") or d.get("filename") or "drawing"))[:60]
+    return Response(buf.getvalue(), media_type="application/zip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}_TIA_V19_Ladder.zip"'})
+
+
+@app.get("/api/drawings/{did}/engineering/ladder/{block}.xml")
+def engineering_ladder_block(did: str, block: str) -> Response:
+    """One block of the ladder program as SimaticML (TIA Portal V19)."""
+    from studio import ladder
+    _drawing_or_404(did)
+    _cp_or_400(did)
+    files, _ = ladder.vci_files(did)
+    key = next((k for k in files if k.endswith(f"/{block}.xml")), None)
+    if not key:
+        raise HTTPException(404, "Block not found")
+    return Response(files[key], media_type="application/xml",
+                    headers={"Content-Disposition": f'attachment; filename="{block}.xml"'})
+
+
+@app.get("/api/drawings/{did}/engineering/ladder")
+def engineering_ladder(did: str) -> dict:
+    from studio import ladder
+    _drawing_or_404(did)
+    _cp_or_400(did)
+    return ladder.view(did)
+
+
+@app.get("/api/drawings/{did}/report.html")
+def validation_report(did: str) -> Response:
+    from studio import report
+    _drawing_or_404(did)
+    return Response(report.build(did), media_type="text/html; charset=utf-8")
+
+
+@app.get("/api/drawings/{did}/engineering/code/{kind}")
+def engineering_code(did: str, kind: str) -> Response:
+    """The generated code as text, to read in the app (scl | ob | plcopen)."""
+    from studio import plc
+    _drawing_or_404(did)
+    _cp_or_400(did)
+    if kind == "plcopen":
+        txt = plc.plcopen_xml(did)[0]
+    else:
+        blocks, ob, _ = plc.scl_source(did)
+        txt = ob if kind == "ob" else blocks
+    return Response(txt, media_type="text/plain; charset=utf-8")
+
+
 class AutoIconsIn(BaseModel):
     include_all: bool = False       # also vessels, receivers, pumps ... (not only columns / exchangers / dryers)
     redraw: bool = False            # draw again even if the project already has icons for a type

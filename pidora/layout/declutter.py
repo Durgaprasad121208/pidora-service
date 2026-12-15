@@ -27,8 +27,8 @@ def valve_box(o: ScreenObject) -> Box:
 def equip_box(o: ScreenObject) -> Box:
     try:
         from pidora.export import svgicon
-        if not o.icon and svgicon.builtin_svg(o.symbol_id):
-            x, y, w, h = svgicon.builtin_box(o.symbol_id, o.x, o.y, o.width, o.height)
+        if not o.icon and svgicon.builtin_svg(o.symbol_id, o.shape):
+            x, y, w, h = svgicon.builtin_box(o.symbol_id, o.x, o.y, o.width, o.height, shape=o.shape)
             return x, y, x + w, y + h
     except Exception:
         pass

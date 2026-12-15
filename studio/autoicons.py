@@ -43,7 +43,13 @@ def type_code(label: str | None) -> str:
     return re.sub(r"[\s-]+$", "", t) or (label or "?")
 
 
-def _groups(drawing: dict, include_all: bool) -> list[dict]:
+def has_icon(symbol_id: str | None, shape: str | None = None) -> bool:
+    """Does PIDORA have a proper drawing for this equipment (Movicon template or its own built-in)?"""
+    from pidora.export import movscr, svgicon
+    return (symbol_id or "").upper() in movscr.EQUIP_KEYS or bool(svgicon.builtin_key(symbol_id, shape))
+
+
+def _groups(drawing: dict, include_all: bool, only_missing: bool = False) -> list[dict]:
     """Equipment of the drawing grouped by type code, with the P&ID symbol to draw from."""
     rep = processing.load_extraction(drawing) or {}
     syms = {s["tag_id"].upper(): s for s in (rep.get("document") or {}).get("symbols", []) if s.get("tag_id")}
@@ -53,7 +59,8 @@ def _groups(drawing: dict, include_all: bool) -> list[dict]:
             if o.get("kind") != "equipment" or not o.get("label"):
                 continue
             code = type_code(o["label"])
-            g = groups.setdefault(code, {"code": code, "symbol_id": o["symbol_id"], "labels": [], "sym": None})
+            g = groups.setdefault(code, {"code": code, "symbol_id": o["symbol_id"], "labels": [], "sym": None,
+                                         "shape": o.get("shape"), "has_icon": bool(o.get("icon"))})
             if tag_of(o["label"]) not in g["labels"]:
                 g["labels"].append(tag_of(o["label"]))
             s = syms.get(tag_of(o["label"])) or syms.get(o["label"].upper())
@@ -61,7 +68,10 @@ def _groups(drawing: dict, include_all: bool) -> list[dict]:
                 g["sym"] = s
     out = []
     for g in groups.values():
-        wanted = include_all or g["symbol_id"] in AI_TYPES or bool(AI_CODES.search(g["code"]))
+        if only_missing:                # automatic run: only equipment PIDORA cannot draw itself
+            wanted = not g["has_icon"] and not has_icon(g["symbol_id"], g["shape"])
+        else:
+            wanted = include_all or g["symbol_id"] in AI_TYPES or bool(AI_CODES.search(g["code"]))
         if wanted and g["sym"] is not None:
             out.append(g)
     return sorted(out, key=lambda g: g["code"])
@@ -112,15 +122,17 @@ def _set(drawing_id: str, **fields) -> None:
     db.col("drawings").update_one({"_id": drawing_id}, {"$set": {f"auto_icons.{k}": v for k, v in fields.items()}})
 
 
-def start(drawing_id: str, include_all: bool = False, redraw: bool = False) -> dict:
+def start(drawing_id: str, include_all: bool = False, redraw: bool = False, only_missing: bool = False) -> dict:
     d = db.col("drawings").find_one({"_id": drawing_id})
     if not d:
         raise KeyError("drawing")
+    if only_missing and not _groups(d, False, True):
+        return status(drawing_id)          # every equipment already has a drawing: no AI call
     with _lock:
         if drawing_id in _running:
             return status(drawing_id)
         _running.add(drawing_id)
-    groups = _groups(d, include_all)
+    groups = _groups(d, include_all, only_missing)
     state = {"status": "running", "error": None,
              "groups": [{"code": g["code"], "symbol_id": g["symbol_id"], "labels": g["labels"], "crop": None,
                          "options": [], "chosen": None, "state": "waiting", "error": None} for g in groups]}

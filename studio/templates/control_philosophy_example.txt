@@ -1,0 +1,190 @@
+CONFIGURATION FIELDS:
+Enter the LRV & URV ranges of all instruments as per the instruments scaling.
+Enter the LSP & HSP values for all instruments for alarm configuration as per process requirement.
+PERMISSIVES/ PRE-REQUISITES:
+All valves to be in healthy condition. (Status from valve feedback signals)
+Agitator to be in STOP condition. (NO RUN feedback)
+All instruments to be in healthy condition. (No fault status)
+Utility header temperatures should be maintained. (within limits)
+Utility header pressures should be maintained. (within limits)
+PRE-START CONDITIONS:1. Enter all required process set parameters.2. System shall validate utility limits (minimum/maximum) and confirm all instruments are healthy.3. If any pre-start condition is not satisfactory, the message below will pop up on the relevant screen with alarms/messages as follows:3.1 If any Valve in Fault Condition:       Message: "Check < Inst-ID > valve status"3.2 If any of the instruments are in fault condition:      Message: "< Inst-ID > failed – check instrument"3.3 If any other pre-requisites are not met:     Message: "Pre-requisites are unhealthy"
+SEQUENCE LOGIC (LOOP WISE): Below control logic has been prepared by considering the P&ID of the reactor SSR-01, however philosophy in the control logic shall remain same for all three Hydrogenators.
+PRESSURE LEAK TEST:
+Enter all the required set points (SP).
+Reactor pressure [APT-01] SP__________ Kg/cm2
+Hold time SP___________ Min.
+(Display run time ________________ Sec)
+Reactor pressure N2 LSP________ Kg/cm2 (Leakage, if PV reaches below N2 LSP)
+Reactor pressure N2 HSP _____Kg/cm2(Alarm from unsafe pressure)
+Click on the START/STOP button to start/stop the operation of "PRESSURE LEAK TEST".
+Upon START, open reactor N2 inlet valve [XV-13] to introduce N2 into the reactor.
+Now, Operator will start the reactor agitator [AG-01] manually.
+(Display pop-up Message “Start reactor Agitator" ___OK, then sequence to the next step)
+After attaining the Reactor pressure [APT-01] to the given SP, then close the N2 inlet line on/off valve [XV-13] & the pressure holding time to be initiated.
+During Holding timer:
+Case 1: If (PV ≤ Reactor Pressure N2 LSP)
+If reactor pressure drops below or equals N₂ LSP during hold time, it indicates reactor is leaked.
+(Display pop-up Message “Leak detected - check reactor leakage" ___OK, if ok then move to the next sequence)
+Then abort the sequence & close the N2 inlet line on/off valve [XV-13] Operator will inspect the reactor for leaks using a soap solution. After confirming that no leakage is present, then reset the operation & again to be started.
+Case 2: If (PV ≥ Reactor Pressure N2 SP)
+If the reactor pressure [APT-01] set point (SP) maintains throughout the holding time, it indicates that the pressure leak test is successfully completed.
+(Display pop-up Message the “Leak test Successful"___ OK, then sequence move to next step)
+If press STOP button between the operation, then the operation of "PRESSURE LEAK TEST" will be stopped & N2 inlet line on/off valve [XV-13] will be closed. If Pressure Leak test is failed, N2 Venting or any other sequence shall not be started.
+ALARMS:
+Alarm to be generated during the below condition:
+If leakage in the Reactor & reactor pressure [APT-01] reaches below LSP.
+If Reactor N2 pressure [APT-01] value reached to the HSP.
+If any valve fail feedback occurs.
+If any instruments failure occurs.
+If the reactor agitator fails feedback occurs.
+Checking Interlocks:
+Operation shall be aborted, and the N₂ supply on/off valve [XV-13] shall be closed under the following conditions:
+If H2 inlet on/off valve [XV-04] & control valve [CV-03] is in open condition.
+If vacuum & Vent line on/off valve [XV-14 & XV-17] & control valve [CV-04] is in open condition.
+If reactor pressure [APT-01] reaches to HSP then close the N2 line valve [XV-13].
+Hardware Instruments:
+If Reactor pressure transmitter [APT-01] failed.
+If Reactor temp. transmitter [TT-01] failed.
+If the reactor agitator failure feedback occurs.
+If any valve fail feedback occurs.
+N2 Venting (Depressurization):
+Enter all the required set points (SP).
+Vent SP__________ Kg/cm2
+Click on the START/STOP button to start/stop the operation of "N2 venting".
+Upon START, N2 Venting sequence to be initiated & vent line on/off valve [XV-17] & Control valve [CV-04] shall be opened towards the water jet ejector.
+Control valve [CV-04] opening should be modulated based on reactor pressure [APT-01] to achieve controlled vent SP.
+Upon reaching to vent Pressure [APT-01] SP, then close the Vent line on/Off [XV-17] & control Valve [CV-04].
+If push STOP button between the operation, then the operation of "N2 Venting" will be stopped & vent line on/off valve [XV-17] & Control valve [CV04] will be closed.
+(Manual reset shall be required to restart the operation)
+ALARMS:
+Alarm to be generated during the below condition:
+If Reactor N2 pressure [APT-01] value reached to the HSP.
+If any valve fail feedback occurs.
+If any instruments failure occurs.
+If the reactor agitator fails feedback occurs.
+VACUUM-N2 INERTIZATION (Before Solvent Charging)
+Enter all the required set points
+Reactor N2 backfill pressure [APT-01] SP_________ Kg/cm2
+Reactor Vacuum Set point (SP) ______ mmHg (absolute)
+Oxygen Limit [O₂-01] ______ %
+Hold Time ______ sec.
+Number of Vacuum–N₂ Cycles ______
+Completed Cycles _______ (Auto display)
+Reactor pressure N2 HSP _____Kg/cm2(Alarm, unsafe pressure)
+Click on the START/STOP button to start/stop the operation of
+"VACUUM-N2 INERTIZATION (Before solvent charging)".
+Upon START, open the vacuum line on/off valve [XV-14], simultaneously open the O2 analyzer line on/off valve [XV-03].
+Evacuate reactor to the defined vacuum setpoint. Upon reaching the set vacuum [APT-01], close vacuum line on/off valve [XV-14].
+Now, open the N2 inlet on/off valve [XV-13] to introduce N2 into the reactor.
+Once Reactor set pressure reaches then close the N2 inlet valve [XV-13].
+Hold for defined time for stabilization then measure the O2 sensor[O2-01] limit SP as follows,
+Case 1: If (O2 PV > Reactor O2 limit SP)
+If reactor O2 PV is greater than O2 limit SP during vacuum-N2 purging, then repeat vacuum-N2 purging cycle based on the configured number of cycles.
+ If O₂ PV still greater than the O₂ limit SP after completion of the configured number of cycles, the system shall stop the operation and close the N₂ inlet valve [XV-13], O2 [XV03] and vacuum line valves [XV-14].
+(Display pop-up Message “O₂ limit Not Achieved” ____ Restart the operation again)
+Case 2: If (PV ≤ Reactor O2 limit SP)
+If reactor O₂ PV is less than or equal to the O₂ limit SP at any point during vacuum–N₂ purging (before completion of configured cycles), the current cycle shall be stopped, and the system shall proceed to the next operation sequence.
+Upon completion, N₂ inlet valve [XV-13], vacuum line valve [XV-14] and O2 analyzer valve [XV-03] to be closed & isolate the system.
+In case of STOP command between the operation, the vacuum–N₂ purging sequence shall be aborted and N₂ inlet valve [XV-13] and vacuum line valve [XV-13] & O2 analyzer valve [XV-03] shall be closed & also vacuum pump shall be stopped.
+(Manual reset shall be required to restart the operation)
+ALARMS:
+Alarm to be generated during the below condition:
+If Reactor N2 pressure [APT-01] value reached to the HSP.
+If any valve fail feedback occurs.
+If any instruments failure occurs.
+If the reactor agitator failure occurs.
+If O₂ analyzer failure occurs.
+Checking Interlocks:
+Operations shall be aborted, and O2 analyzer, N2 & the vacuum on/off valve [XV-03], [XV-13] & [XV-14] shall be closed under the following conditions:
+If H2 inlet on/off valve [XV-03] is in open condition.
+If the Reactor solvent inlet line on/off valve [XV-15] is in open condition.
+Hardware Instruments:
+If Reactor pressure transmitter [APT-01] failed.
+If Reactor temp. transmitter [TT-01] failed.
+If the reactor agitator failure occurs.
+If O₂ analyzer failure occurs.
+If any valve fail feedback occurs.
+SOLVENT CHARGING
+Enter all the required set points
+Reactor N₂ Back Fill Pressure SP _____ Kg/cm²
+Vent SP _____ Kg/cm²
+Fresh Methanol Qty. SP _____ Kg/L
+Methanol from Receiver tank Qty. SP _____ Kg/L
+Selection button for Fresh Methanol & Receiver Methanol
+Click on the START/STOP button to start/stop the operation of "SOLVENT CHARGING".
+Upon START, Select the solvent source button for charging as per given SP.
+(The sequence shall proceed based on the solvent source selection button. If no selection is made, the sequence shall remain on hold).
+Based on solvent source selection, the respective solvent inlet valve shall open automatically.
+If Fresh Methanol is selected, valve [XV-16] shall open.
+If Methanol from Receiver Tank is selected, valve [XV-15] shall open.
+Based on the selected solvent charging will be continue to the given set quantity SP through flow meter [VFT-01/VFT-02]
+Upon achieving the Solvent Charging Quantity SP, the respective solvent inlet valve [XV-15] or [XV-16] shall close.
+Now start receiving slurry material from preparation reactor,
+(Display pop-up Message “Receive prepared slurry” ____ YES/NO, if YES then proceed to the next sequence otherwise no action will be performed)
+Once, Slurry receiving started from the preparation reactor then open the on/off valve [XV-18].
+(Display pop-up Message “Prepared slurry Received” ____ YES, if YES then proceed to the next sequence otherwise hold)
+During solvent charging & slurry receiving in the hydrogenator [SSR-01], reactor pressure [APT-01] should be maintained at N₂ Back Fill Pressure SP.
+ Reactor backfill pressure should be controlled as follows:
+If reactor pressure [APT-01] increases above SP → Open vent [XV17, CV04] & release the excess pressure towards vent line & maintain the SP.
+If reactor pressure [APT-01] decreases below SP → Open N₂ inlet valve [XV-13] to maintain the SP.
+In case of STOP acknowledgement, the solvent charging sequence shall be aborted, and N2 valve [XV-13] & Vent line valve [XV-17, CV-04] shall be closed.
+(Manual reset shall be required to restart the operation)
+ALARMS:
+Alarm to be generated during the below condition:
+If Reactor N2 pressure [APT-01] value reached to the HSP.
+If any valve fail feedback occurs.
+If any instruments failure occurs.
+Checking Interlocks:
+Operation shall be aborted, and the N₂ supply on/off valve [XV-13], solvent valve [XV-15] shall be closed under the following conditions:
+If H2 inlet on/off valve [XV-04] is in open condition.
+Methanol receiver bottom valve [XV-15 & XV-16]should be interlocked with each other. 
+VACUUM-N2 INERTIZATION (After Solvent Charging)
+Click on the START/STOP button to start/stop the operation of
+            "VACUUM-N2 INERTIZATION (After solvent charging)".
+Upon START, open the vacuum line on/off valve [XV-14].
+Repeat the sequence same as Vacuum-N2 inertization (Before Solvent Charging) cycle.
+PRE-CONDITION CHECK (PERMISSIVE)
+Reactor shall be under N₂ blanket condition.
+O₂ sensor [O2-01] PV ≤ O₂ limit SP.
+Vent line & Vacuum line valve [XV-17, CV-04 & XV-14] should be CLOSED.
+N2 Mixer line control valve [CV-05] should be CLOSED.
+No active vacuum–N₂ purging sequence running.
+All solvent inlet manual valves should be CLOSED & no charging active.
+LEL sensor [LEL-01] PV ≤ LEL limit SP & no flammable gas alarm present.
+Reactor pressure [APT-01] stable at N₂ backfill pressure SP & no rapid pressure fluctuation detected.
+H2 PRESSURIZATION
+Enter all the required set points
+Reactor Temperature [TT-01] SP ______ °C.
+H₂ Pressure SP ______ kg/cm² (7 kg/cm2 should n maintained).
+Reaction Maintaining time SP ______ sec.
+Reactor H₂ Pressure [APT-01] HSP ______ kg/cm²
+H2 sensor [H2-01/H2-02] detect limit ____ppm.
+LEL sensor [LEL-01] detects limit _____%.
+Click on the START/STOP button to start/stop the operation of
+"H2 PRESSURIZATION"
+Now, open the H₂ inlet on/off valves [XV-04] & control valve [CV-03] of the H2 header.
+(Display pop message to “Open H2 supply” ____ OK, then system shall proceed to the next sequence)
+During H₂ pressurization, hydrogen shall be introduced into the reactor through inlet valve [XV-04] and control valve [CV-03] shall be modulated based on reactor pressure [APT-01] feedback to maintain reactor pressure at SP, while ensuring that hydrogen actual flow [FM-01] up __kg/hr. is regulated and does not cause pressure overshoot.
+  If reactor temperature [TT-02] increases above the setpoint (SP), the jacket control valve
+[CV-01] shall modulate to increase cooling duty bring the temperature [TT-02] back to SP.
+ During H₂ pressurization (SP), hydrogen addition shall be continuously monitored. The sequence shall continue until reactor pressure [APT-01] reaches SP. 
+ Upon reaching SP, the sequence shall continue for the Stabilization Time SP. After completion of the Stabilization Time SP, H₂ line on/off valve [XV-04] & [CV-03] shall be closed and the operation shall be stopped.
+In case of STOP acknowledgement between the operation, the H2 pressurization sequence shall be aborted, and the H2 inlet line on/off valve [XV-04] & [CV-03] shall be closed.
+(Manual reset shall be required to restart the operation)
+H2 VENTING
+Enter all the required set points for vent line [CV-04]
+Stage-01, CV04 opening______________%.
+Stage-02, [CV-04] opening______________%.
+Stage-03, [CV-04] opening______________%.
+Time SP1__________min,
+Time SP2_____min,
+Time SP3__________min,
+Enter all the required CV set points for mixer line [CV-05] 
+Stage-01, [CV-05] opening______________%.
+Stage-02, [CV-05] opening______________%.
+Stage-03, [CV-05] opening_____________%.
+1. Click on the START/STOP button to start/stop the operation of
+"H2 VENTING"
+Upon START of venting sequence, vent line [XV-17] shall be opened, and depressurization shall be initiated through vacuum control valve [CV-05].
+Simultaneously, mixer inlet N2 mixer line control valve [CV-05] and control valve [CV-04] shall be opened.
+Vent line control valve [CV-04] will open by configured percent for configured time as sh

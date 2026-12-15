@@ -366,6 +366,31 @@ NO_DISPLAY = {"TE", "PE", "FE", "LE"}          # primary elements: no own value 
 LABEL_ONLY = {"RD", "SG", "FA"}                 # rupture disc, sight glass, flame arrester: a name only
 
 
+SHAPED = {"KETTLE", "REACTOR", "RECEIVER", "TANK", "VESSEL", "REFLUX_DRUM", "DECANTER", "FILTER_DRYER", "EQUIPMENT"}
+
+
+def vessel_shape(segs: list[tuple[tuple[float, float], tuple[float, float]]], box) -> tuple[str | None, tuple | None]:
+    """How the vessel is drawn on the P&ID, from the straight lines inside its box (upright coordinates):
+    long parallel horizontal lines in a band wider than tall = a horizontal shell; five or more of them =
+    a coil inside (kettle / reboiler). Returns (shape, shell box) or (None, None) for upright vessels."""
+    x0, y0, x1, y1 = box
+    bw, bh = max(x1 - x0, 1), max(y1 - y0, 1)
+    hor = [(a, b) for a, b in segs if abs(a[1] - b[1]) < 1.5 and abs(a[0] - b[0]) >= 0.55 * bw]
+    if len(hor) < 2:
+        return None, None
+    xs = [p[0] for a, b in hor for p in (a, b)]
+    ys = [a[1] for a, b in hor]
+    sw, sh = max(xs) - min(xs), max(ys) - min(ys)
+    if sh < 0.2 * bh or sw < 1.3 * sh:
+        return None, None
+    ver = [(a, b) for a, b in segs if abs(a[0] - b[0]) < 1.5 and abs(a[1] - b[1]) >= 0.8 * bh]
+    if len(ver) >= 2 and len(hor) < 5:          # tall walls: an upright vessel with tangent lines
+        return None, None
+    shape = "horizontal_coil" if len(hor) >= 5 else "horizontal"
+    return shape, (min(xs), min(ys), max(xs), max(ys))
+
+
+
 def build_screens(report: dict) -> list[Screen]:
     doc = report["document"]
     tb = report.get("title_block", {})
@@ -408,13 +433,27 @@ def build_screens(report: dict) -> list[Screen]:
 
         objs: list[ScreenObject] = []
         caps = [(a, p) for a, p in notes if a["kind"] == "capacity"]
+        page_lines = [(T(*ln["points"][0]), T(*ln["points"][-1])) for ln in doc.get("lines", []) if ln.get("page") == pi]
+        outlines: list[tuple[float, float, float, float]] = []   # P&ID outline of shaped vessels (screen px)
         for s, b in equip:
+            shape = None
+            ob = b
+            if (s.get("symbol_type") or "EQUIPMENT") in SHAPED:      # read the body from the drawing
+                inside = [(a, c) for a, c in page_lines
+                          if all(b[0] - 2 <= q[0] <= b[2] + 2 and b[1] - 2 <= q[1] <= b[3] + 2 for q in (a, c))]
+                shape, body = vessel_shape(inside, b)
+                if body is not None:
+                    b = body
+                    (qx0, qy0), (qx1, qy1) = S(body[0], body[1]), S(body[2], body[3])
+                    outlines.append((min(qx0, qx1), min(qy0, qy1), max(qx0, qx1), max(qy0, qy1)))
             (sx0, sy0), (sx1, sy1) = S(b[0], b[1]), S(b[2], b[3])
             cx_, cy_ = (sx0 + sx1) / 2, (sy0 + sy1) / 2          # size on the common scale k
             hw, hh = (b[2] - b[0]) * k / 2, (b[3] - b[1]) * k / 2
             sx0, sx1, sy0, sy1 = cx_ - hw, cx_ + hw, cy_ - hh, cy_ + hh
             code0 = s.get("symbol_type") or "EQUIPMENT"
             grow = EQUIP_GROW.get(code0, 1.3)      # HMI vessels are drawn larger than on the P&ID
+            if shape:                              # lying vessels: the shell only, drawn as large as on HMI screens
+                grow = max(grow, 1.6)
             cxe, cye = (sx0 + sx1) / 2, (sy0 + sy1) / 2
             w, h = max((sx1 - sx0) * grow, 40), max((sy1 - sy0) * grow, 40)
             if code0 == "DISTILLATION_COLUMN":
@@ -430,7 +469,8 @@ def build_screens(report: dict) -> list[Screen]:
             if near and code0 not in ("PUMP", "AGITATOR", "HEAT_EXCHANGER"):   # capacities belong to vessels
                 label = f"{label}  {near[0]['text']}"
             objs.append(ScreenObject(kind="equipment", symbol_id=code, x=sx0, y=sy0, width=round(w, 1), height=round(h, 1),
-                                     label=label, source_symbol=s["id"], fit="fill" if code in FILL_TYPES else "contain"))
+                                     label=label, source_symbol=s["id"], fit="fill" if code in FILL_TYPES else "contain",
+                                     shape=shape))
 
         labels: list[TextLabel] = []
         vsize = max(30.0, min(48.0, 14.0 * k))          # valve size follows the drawing scale
@@ -456,8 +496,8 @@ def build_screens(report: dict) -> list[Screen]:
                                          bindings=[TagBinding(tag=hmi_tag(t["text"]) + "_PV", property="value")]))
         from pidora.export import svgicon
         for o in objs:                 # columns / exchangers: the box of PIDORA's own drawing
-            if o.kind == "equipment" and svgicon.builtin_svg(o.symbol_id):
-                o.x, o.y, o.width, o.height = (round(v, 1) for v in svgicon.builtin_box(o.symbol_id, o.x, o.y, o.width, o.height))
+            if o.kind == "equipment" and svgicon.builtin_svg(o.symbol_id, o.shape):
+                o.x, o.y, o.width, o.height = (round(v, 1) for v in svgicon.builtin_box(o.symbol_id, o.x, o.y, o.width, o.height, shape=o.shape))
         _spread_displays(objs)
         for o in objs:
             o.x = round(min(max(o.x, 2), SCREEN_W - o.width - 2), 1)
@@ -475,6 +515,10 @@ def build_screens(report: dict) -> list[Screen]:
             pa, pb = S(*a), S(*b)
             if math.dist(pa, pb) < 3:
                 continue
+            if any(q[0] - 3 <= p_[0] <= q[2] + 3 and q[1] - 3 <= p_[1] <= q[3] + 3 for q in outlines for p_ in (pa,)) and \
+                    any(q[0] - 3 <= pb[0] <= q[2] + 3 and q[1] - 3 <= pb[1] <= q[3] + 3 and
+                        q[0] - 3 <= pa[0] <= q[2] + 3 and q[1] - 3 <= pa[1] <= q[3] + 3 for q in outlines):
+                continue                       # shell / coil lines of a vessel drawn by PIDORA itself
             key = (round(pa[0]), round(pa[1]), round(pb[0]), round(pb[1]))
             if key in seen:
                 continue

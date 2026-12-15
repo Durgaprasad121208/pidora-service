@@ -41,6 +41,7 @@ class ScreenObject(BaseModel):
     color: str | None = None           # colour override, '#22c55e' (valves/pumps: closed-state colour)
     icon: str | None = None            # icon override: 'movicon:VESSEL' or 'lib:<library icon id>'
     description: str | None = None     # service text, e.g. from the MIL ('N2 Inlet')
+    shape: str | None = None           # body read from the P&ID: horizontal | horizontal_coil | vertical
 
 
 class Pipe(BaseModel):

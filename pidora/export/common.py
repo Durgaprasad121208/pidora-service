@@ -83,13 +83,14 @@ def _builtin_icon(icons: "IconSet", ob) -> "IconFile | None":
     if getattr(ob, "kind", "") != "equipment" or getattr(ob, "icon", None):
         return None
     from pidora.export import svgicon
-    svg = svgicon.builtin_svg(ob.symbol_id)
+    svg = svgicon.builtin_svg(ob.symbol_id, ob.shape)
     if not svg:
         return None
-    key = "builtin@" + svgicon.BUILTIN[ob.symbol_id.upper()]
+    bk = svgicon.builtin_key(ob.symbol_id, ob.shape)
+    key = "builtin@" + bk
     if key not in icons.files:
         w, h = _svg_size(svg, None, None)
-        icons.files[key] = IconFile(f"pidora_{svgicon.BUILTIN[ob.symbol_id.upper()].lower()}.svg", svg, w, h)
+        icons.files[key] = IconFile(f"pidora_{bk.lower()}.svg", svg, w, h)
     return icons.files[key]
 
 
@@ -223,7 +224,7 @@ def screen_svg(screen: Screen, icons: IconSet, valves: str = "hmi") -> str:
         bi = _builtin_icon(icons, ob)
         if bi is not None:
             from pidora.export import svgicon
-            x, y, w, h = svgicon.builtin_box(ob.symbol_id, x, y, w, h)
+            x, y, w, h = svgicon.builtin_box(ob.symbol_id, x, y, w, h, shape=ob.shape)
         ic = bi or _lib_icon(icons, ob) or icons.get(ob.symbol_id, ob.rotation if ob.kind == "valve" else 0)
         if ic is None:
             o.append(f'<rect x="{x:g}" y="{y:g}" width="{w:g}" height="{h:g}" fill="#fff" stroke="#c00" stroke-dasharray="4"/>')
