@@ -336,6 +336,8 @@ def build_movscr(screen: Screen) -> str:
     for p in pipes:
         for (x1, y1), (x2, y2) in zip(p.points, p.points[1:]):
             w.line(x1, y1, x2, y2, pw, pc)
+    from pidora.layout.declutter import valve_label_spots
+    vlabel = valve_label_spots(screen, pipes)
     for o in screen.objects:
         cx, cy = o.x + o.width / 2, o.y + o.height / 2
         vert = abs(o.rotation or 0) % 180 == 90
@@ -370,7 +372,10 @@ def build_movscr(screen: Screen) -> str:
                 vw, vh = tw * 1.15, th * 1.15
             fx, fy = valve_body_center(key)            # put the bowtie (not the box centre) on the pipe
             w.symbol(key, cx - vw * fx, cy - vh * fy, vw, vh, var_name(o), o.color)
-            if vert:
+            lb = vlabel.get(o.id)                 # the free side of the valve
+            if lb:
+                w.label(lb[0], lb[1], lb[2] - lb[0], lb[3] - lb[1], short_tag(o.label))
+            elif vert:
                 w.label(cx + vw / 2 + 2, cy - 10, 70, 20, short_tag(o.label))
             else:
                 w.label(cx - 38, cy + vh / 2, 76, 20, short_tag(o.label))

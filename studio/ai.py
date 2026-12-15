@@ -30,7 +30,7 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {
             "summary": {"type": "string", "description": "One short line saying what changes, for the user"},
             "operations": {"type": "array", "items": {"type": "object", "properties": {
-                "type": {"type": "string", "enum": ["update", "delete", "add", "screen", "routing"]},
+                "type": {"type": "string", "enum": ["update", "delete", "add", "screen", "routing", "tidy_layout"]},
                 "ids": {"type": "array", "items": {"type": "string"},
                         "description": "object / text ids from the screen list (update, delete)"},
                 "changes": {"type": "object", "description":
@@ -125,6 +125,8 @@ How to work:
   matching positions on 1920x1080, recolour, add what is missing). If they want a screen like the image / the
   same design / to rebuild it, call create_screen_from_image. If you cannot tell which, ask_user with the options
   "Restyle this screen like the image" and "Build a new screen from the image".
+- "Clean / tidy / declutter the screen", "more space between the values", "things overlap": apply_changes with
+  {"type": "tidy_layout"} - it moves every value box to free space (off pipes, valves, equipment and names).
 - If the request is ambiguous, call ask_user with short options instead of guessing.
 - Platform now: {platform}. Movicon symbols available: {syms}.
 - Answer in the user's language. Be brief.

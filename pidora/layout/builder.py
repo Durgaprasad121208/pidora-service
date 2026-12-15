@@ -508,7 +508,13 @@ def build_screens(report: dict) -> list[Screen]:
             sx, sy = S(*p)
             texts.append(TextLabel(text=a["text"], x=sx, y=sy + 5, size=14, kind="stream", anchor="middle"))
 
-        screens.append(Screen(name=name, objects=objs, pipes=pipes, clean_pipes=clean_pipes, drawing_pipes=drawing_pipes,
-                              routing=routing, texts=texts, source_pid=doc.get("id"),
-                              pipe_width=round(max(2.5, min(5.0, 0.9 * k)), 1)))
+        scr = Screen(name=name, objects=objs, pipes=pipes, clean_pipes=clean_pipes, drawing_pipes=drawing_pipes,
+                     routing=routing, texts=texts, source_pid=doc.get("id"),
+                     pipe_width=round(max(2.5, min(5.0, 0.9 * k)), 1))
+        try:                               # value boxes on free space: off pipes, valves, equipment and names
+            from pidora.layout.declutter import tidy_layout
+            scr, _ = tidy_layout(scr)
+        except Exception:
+            pass
+        screens.append(scr)
     return screens

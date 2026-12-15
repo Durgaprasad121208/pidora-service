@@ -194,6 +194,11 @@ def apply_ops(screen: Screen, ops: list[dict]) -> tuple[Screen, list[str]]:
                     s.name = str(v)
             if ch:
                 done.append(f"Screen: {', '.join(f'{k} → {v}' for k, v in ch.items())}")
+        elif t == "tidy_layout":         # clean up: value boxes to free space, nothing on pipes or names
+            from pidora.layout.declutter import tidy_layout
+            s, n = tidy_layout(s)
+            objs = {o.id: o for o in s.objects}
+            done.append(f"Cleaned up the layout ({n} items moved: valves spaced on their lines, value boxes to free space)")
         elif t == "routing":
             r = op.get("routing") or ch.get("routing")
             if r in ("clean", "drawing"):
