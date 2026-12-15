@@ -1,0 +1,167 @@
+{
+  "_note": "PIDORA type -> icon id from storage/library/metadata/catalog.json. Edit freely; ids are listed in storage/library/gallery.html.",
+  "types": {
+    "XV": {
+      "name": "On/off valve",
+      "wincc": "industrygraphiclibraryv2_0_valves_valveopen",
+      "movicon": "symbols_general_valves_gate_valve_opened"
+    },
+    "CV": {
+      "name": "Control valve",
+      "wincc": "industrygraphiclibraryv2_0_valves_controlvalve",
+      "movicon": "symbols_general_valves_blue_control_valve_with_flange"
+    },
+    "MV": {
+      "name": "Manual valve",
+      "wincc": "industrygraphiclibraryv2_0_valves_handvalve",
+      "movicon": "symbols_general_valves_gate_valve_opened"
+    },
+    "PSV": {
+      "name": "Safety valve",
+      "wincc": "industrygraphiclibraryv2_0_valves_safetyshutoffvalve",
+      "movicon": "symbols_general_valves_safety_valve"
+    },
+    "PUMP": {
+      "name": "Pump",
+      "wincc": "industrygraphiclibrary_pumps_pump1",
+      "movicon": "symbols_general_pumps_centrifugal_pump_a"
+    },
+    "REACTOR": {
+      "name": "Reactor",
+      "wincc": "industrygraphiclibrary_tanks_tank3withbolts",
+      "movicon": "symbols_general_tanks_reactor_with_agitator"
+    },
+    "RECEIVER": {
+      "name": "Receiver / tank",
+      "wincc": "industrygraphiclibrary_tanks_tank3",
+      "movicon": "symbols_general_tanks_flat_vessel_a"
+    },
+    "HEAT_EXCHANGER": {
+      "name": "Heat exchanger / condenser",
+      "wincc": "industrygraphiclibrary_heatings_heatexchangerstandard",
+      "movicon": "symbols_general_heating_shell_and_tube_condenser"
+    },
+    "DISTILLATION_COLUMN": {
+      "name": "Column",
+      "wincc": "industrygraphiclibrary_chemical_processcolumn1",
+      "movicon": "symbols_industrial_chemical_distillation_column_a"
+    },
+    "TT": {
+      "name": "Temperature transmitter",
+      "wincc": "industrygraphiclibraryv2_0_heatings_temeraturesensorvertical",
+      "movicon": "symbols_general_sensors_temperature_transmitter_a"
+    },
+    "TE": {
+      "name": "Temperature sensor",
+      "wincc": "industrygraphiclibraryv2_0_heatings_temeraturesensorvertical",
+      "movicon": "symbols_general_sensors_rtd_with_industrial_weatherproof_aluminum_head"
+    },
+    "PT": {
+      "name": "Pressure transmitter",
+      "wincc": "industrygraphiclibraryv2_0_sensors_pressuretransmitter",
+      "movicon": "symbols_general_sensors_pressure_transmitter"
+    },
+    "PG": {
+      "name": "Pressure gauge",
+      "wincc": "industrygraphiclibraryv2_0_sensors_pressureguage",
+      "movicon": "symbols_general_sensors_pressure_gauge"
+    },
+    "RLT": {
+      "name": "Radar level transmitter",
+      "wincc": "industrygraphiclibraryv2_0_sensors_microwavelevelsensor",
+      "movicon": "symbols_general_sensors_radar_level_transmitter"
+    },
+    "LS": {
+      "name": "Level switch",
+      "wincc": null,
+      "movicon": "symbols_general_sensors_level_switch"
+    },
+    "MFT": {
+      "name": "Mass flow meter",
+      "wincc": "industrygraphiclibraryv2_0_flow_meters_massflowmeter",
+      "movicon": "symbols_industrial_flow_meters_mass_flowmeter"
+    },
+    "VFT": {
+      "name": "Vortex flow meter",
+      "wincc": "industrygraphiclibraryv2_0_flow_meters_turbinemeter",
+      "movicon": "symbols_industrial_flow_meters_vortex_meter"
+    },
+    "FT": {
+      "name": "Flow transmitter",
+      "wincc": "industrygraphiclibraryv2_0_flow_meters_magneticflowmeter",
+      "movicon": "symbols_industrial_flow_meters_flowmeter_a"
+    },
+    "APT": {
+      "name": "Apt",
+      "same_as": "PT"
+    },
+    "GPT": {
+      "name": "Gpt",
+      "same_as": "PT"
+    },
+    "DPT": {
+      "name": "Dpt",
+      "same_as": "PT"
+    },
+    "PS": {
+      "name": "Ps",
+      "same_as": "PT"
+    },
+    "RTD": {
+      "name": "Rtd",
+      "same_as": "TE"
+    },
+    "LT": {
+      "name": "Lt",
+      "same_as": "RLT"
+    },
+    "RM": {
+      "name": "Rm",
+      "same_as": "FT"
+    },
+    "SRV": {
+      "name": "Srv",
+      "same_as": "PSV"
+    },
+    "PCV": {
+      "name": "Pcv",
+      "same_as": "CV"
+    },
+    "IV": {
+      "name": "Iv",
+      "same_as": "MV"
+    },
+    "IBV": {
+      "name": "Ibv",
+      "same_as": "MV"
+    },
+    "KETTLE": {
+      "name": "Kettle",
+      "same_as": "REACTOR"
+    },
+    "DECANTER": {
+      "name": "Decanter",
+      "same_as": "RECEIVER"
+    },
+    "REFLUX_DRUM": {
+      "name": "Reflux Drum",
+      "same_as": "RECEIVER"
+    },
+    "TANK": {
+      "name": "Tank",
+      "same_as": "RECEIVER"
+    },
+    "VESSEL": {
+      "name": "Vessel",
+      "same_as": "RECEIVER"
+    },
+    "REBOILER": {
+      "name": "Reboiler",
+      "same_as": "HEAT_EXCHANGER"
+    },
+    "FILTER_DRYER": {
+      "name": "Filter Dryer",
+      "same_as": "REACTOR"
+    }
+  }
+}

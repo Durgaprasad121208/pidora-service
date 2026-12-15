@@ -1,0 +1,10 @@
+# secrets - never commit
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# data: uploads, generated screens, chat images, icon library copy (setup copies it)
+storage/
