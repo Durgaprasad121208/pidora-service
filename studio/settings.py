@@ -19,6 +19,9 @@ class StudioSettings(BaseSettings):
     openai_reasoning_effort: str = ""            # optional: low | medium | high (reasoning models)
     storage_dir: Path = ROOT / "storage"
     cors_origins: str = "http://localhost:3100,http://127.0.0.1:3100"
+    auth_secret: str = ""                        # signs login tokens; empty = generated in storage/auth_secret
+    admin_username: str = ""                     # optional: first admin created at start-up if no user exists
+    admin_password: str = ""                     #           (remove from .env after the first start)
 
     @property
     def storage(self) -> Path:

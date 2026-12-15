@@ -18,12 +18,12 @@ import re
 import shutil
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
-from studio import ai, db, icons, llm, processing, screens
+from studio import ai, auth, db, icons, llm, processing, screens
 from studio.settings import settings
 
 MAX_PDF = 80 * 1024 * 1024
@@ -32,12 +32,151 @@ MAX_PDF = 80 * 1024 * 1024
 @asynccontextmanager
 async def lifespan(_app):
     icons.init()
+    db.col("users").create_index("username", unique=True)
+    auth.bootstrap_admin()
     yield
 
 
 app = FastAPI(title="PIDORA Studio", version="2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings().cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["*"])
+
+
+# ------------------------------------------------------------------------------------ login / users
+
+PUBLIC = {"/api/health", "/api/auth/login"}
+
+
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    """Every /api call needs a valid login token (Authorization: Bearer ... or the pidora_token cookie)."""
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api/") or path in PUBLIC:
+        return await call_next(request)
+    h = request.headers.get("authorization", "")
+    token = h[7:] if h.lower().startswith("bearer ") else request.cookies.get("pidora_token", "")
+    user = auth.read_token(token) if token else None
+    if not user:
+        return JSONResponse({"detail": "Not logged in"}, status_code=401)
+    if user.get("must_change_password") and path not in ("/api/auth/me", "/api/auth/change-password"):
+        return JSONResponse({"detail": "Set your own password first", "code": "password_change_required"}, status_code=403)
+    if path.startswith("/api/users") and user["role"] != "admin":
+        return JSONResponse({"detail": "Admin only"}, status_code=403)
+    request.state.user = user
+    return await call_next(request)
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/auth/login")
+def auth_login(body: LoginIn) -> dict:
+    try:
+        u = auth.login(body.username, body.password)
+    except auth.Locked as e:
+        raise HTTPException(429, str(e))
+    if not u:
+        raise HTTPException(401, "Wrong user name or password")
+    return {"token": auth.make_token(u), "user": auth.public(u), "expires_in": auth.TOKEN_HOURS * 3600}
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request) -> dict:
+    return auth.public(request.state.user)
+
+
+class PasswordIn(BaseModel):
+    current: str
+    new: str
+
+
+@app.post("/api/auth/change-password")
+def auth_change_password(request: Request, body: PasswordIn) -> dict:
+    u = request.state.user
+    if not auth.verify_password(body.current, u.get("password", "")):
+        raise HTTPException(400, "The current password is wrong")
+    try:
+        auth.set_password(u["username"], body.new)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"ok": True}
+
+
+@app.get("/api/auth/password-rules")
+def auth_password_rules() -> dict:
+    return {"rules": auth.PASSWORD_RULES}
+
+
+class UserIn(BaseModel):
+    username: str | None = None
+    password: str | None = None
+    name: str | None = None
+    role: str | None = None
+    active: bool | None = None
+    reset_password: bool | None = None       # admin: generate a new temporary password (Pidora@123)
+
+
+@app.get("/api/users")
+def users_list(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100), search: str = "",
+               role: str = "", sort: str = "username", order: str = "asc") -> dict:
+    """Users, one page at a time: {items, total, page, page_size}. search matches user name or name."""
+    q: dict = {}
+    if search.strip():
+        rx = {"$regex": re.escape(search.strip()), "$options": "i"}
+        q["$or"] = [{"username": rx}, {"name": rx}]
+    if role in auth.ROLES:
+        q["role"] = role
+    key = sort if sort in ("username", "name", "role", "created_at", "last_login") else "username"
+    users = db.col("users")
+    total = users.count_documents(q)
+    cur = users.find(q).sort(key, -1 if order == "desc" else 1).skip((page - 1) * page_size).limit(page_size)
+    return {"items": [auth.public(u) for u in cur], "total": total, "page": page, "page_size": page_size}
+
+
+@app.post("/api/users")
+def users_create(body: UserIn) -> dict:
+    """New user with a generated temporary password (returned ONCE as temp_password)."""
+    try:
+        u, temp = auth.create_user(body.username or "", None, body.role or "engineer", body.name or "")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {**auth.public(u), "temp_password": temp}
+
+
+@app.put("/api/users/{uid}")
+def users_update(uid: str, body: UserIn, request: Request) -> dict:
+    u = db.col("users").find_one({"_id": uid}) or _404("User")
+    me = request.state.user
+    if uid == me["_id"] and (body.role not in (None, "admin") or body.active is False):
+        raise HTTPException(400, "You cannot remove your own admin role or disable yourself")
+    sets: dict = {}
+    if body.name is not None:
+        sets["name"] = body.name.strip()
+    if body.role is not None:
+        if body.role not in auth.ROLES:
+            raise HTTPException(400, f"Role must be one of: {', '.join(auth.ROLES)}")
+        sets["role"] = body.role
+    if body.active is not None:
+        sets["active"] = body.active
+    upd: dict = {"$set": sets} if sets else {}
+    if body.active is False or body.role is not None:
+        upd["$inc"] = {"token_version": 1}                  # sign the user out everywhere
+    if upd:
+        db.col("users").update_one({"_id": uid}, upd)
+    temp = auth.set_password(u["username"], None) if body.reset_password else None
+    out = auth.public(db.col("users").find_one({"_id": uid}) or u)
+    return {**out, "temp_password": temp} if temp else out
+
+
+@app.delete("/api/users/{uid}")
+def users_delete(uid: str, request: Request) -> dict:
+    if uid == request.state.user["_id"]:
+        raise HTTPException(400, "You cannot delete yourself")
+    if not db.col("users").delete_one({"_id": uid}).deleted_count:
+        _404("User")
+    return {"ok": True}
 
 
 def _404(what: str):
@@ -63,14 +202,26 @@ class ProjectIn(BaseModel):
 
 
 @app.get("/api/projects")
-def list_projects() -> list[dict]:
+def list_projects(page: int = Query(1, ge=1), page_size: int = Query(12, ge=1, le=100), search: str = "",
+                  platform: str = "", sort: str = "updated_at", order: str = "desc") -> dict:
+    """Projects, one page at a time: {items, total, page, page_size}. search matches name, client or description."""
+    q: dict = {}
+    if search.strip():
+        rx = {"$regex": re.escape(search.strip()), "$options": "i"}
+        q["$or"] = [{"name": rx}, {"client": rx}, {"description": rx}]
+    if platform in ("movicon", "wincc"):
+        q["platform"] = platform
+    key = sort if sort in ("updated_at", "created_at", "name", "client") else "updated_at"
+    projects = db.col("projects")
+    total = projects.count_documents(q)
+    cur = projects.find(q).sort(key, -1 if order == "desc" else 1).skip((page - 1) * page_size).limit(page_size)
     out = []
-    for p in db.col("projects").find().sort("created_at", -1):
+    for p in cur:                                     # counts only for the projects on this page
         p = db.out(p)
         p["drawings"] = db.col("drawings").count_documents({"project_id": p["id"]})
         p["screens"] = db.col("screens").count_documents({"project_id": p["id"]})
         out.append(p)
-    return out
+    return {"items": out, "total": total, "page": page, "page_size": page_size}
 
 
 @app.post("/api/projects")
