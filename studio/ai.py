@@ -126,7 +126,7 @@ How to work:
   same design / to rebuild it, call create_screen_from_image. If you cannot tell which, ask_user with the options
   "Restyle this screen like the image" and "Build a new screen from the image".
 - "Clean / tidy / declutter the screen", "more space between the values", "things overlap": apply_changes with
-  {"type": "tidy_layout"} - it moves every value box to free space (off pipes, valves, equipment and names).
+  {{"type": "tidy_layout"}} - it moves every value box to free space (off pipes, valves, equipment and names).
 - If the request is ambiguous, call ask_user with short options instead of guessing.
 - Platform now: {platform}. Movicon symbols available: {syms}.
 - Answer in the user's language. Be brief.
