@@ -45,12 +45,17 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings().
 # ------------------------------------------------------------------------------------ login / users
 
 PUBLIC = {"/api/health", "/api/auth/login"}
+# PLC logic (control philosophy -> ladder / SCL / ST, PLC package, logic AI): switched off - built separately.
+# The code stays; PLC_LOGIC_ENABLED=true in backend/.env turns it back on.
+PLC_LOGIC_PATHS = re.compile(r"^/api/drawings/[^/]+/engineering/(control-philosophy|ladder|plc\.zip|code/|ai$)")
 
 
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     """Every /api call needs a valid login token (Authorization: Bearer ... or the pidora_token cookie)."""
     path = request.url.path
+    if not settings().plc_logic_enabled and PLC_LOGIC_PATHS.match(path):
+        return JSONResponse({"detail": "The PLC logic feature is switched off in PIDORA Studio"}, status_code=404)
     if request.method == "OPTIONS" or not path.startswith("/api/") or path in PUBLIC:
         return await call_next(request)
     h = request.headers.get("authorization", "")
